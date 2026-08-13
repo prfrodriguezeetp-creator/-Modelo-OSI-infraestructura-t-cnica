@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Simulador OSI y Hardware de Red - Postas</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --accent: #3b82f6;
+            --green: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --muted: #94a3b8;
+            --radius: 16px;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        header {
+            background: var(--card);
+            padding: 10px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 1rem;
+        }
+        .header-timer {
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+        .timer-bar {
+            height: 8px;
+            background: #334155;
+            border-radius: 999px;
+            margin: 8px 0 10px;
+            overflow: hidden;
+        }
+        .timer-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: var(--accent);
+            border-radius: 999px;
+            transition: width 1s linear, background 0.3s;
+        }
+        .posta-dots {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #475569;
+            transition: 0.2s;
+        }
+        .dot.active {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+            transform: scale(1.3);
+        }
+        .dot.done {
+            background: var(--green);
+        }
+
+        main {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 20px 16px 32px;
+            flex: 1;
+        }
+        .screen {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .hidden {
+            display: none !important;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        }
+        h1, h2, h3 {
+            line-height: 1.2;
+            margin-bottom: 12px;
+        }
+        h1 {
+            font-size: 1.8rem;
+        }
+        h2 {
+            font-size: 1.4rem;
+        }
+        h3 {
+            font-size: 1.15rem;
+        }
+        p {
+            color: var(--muted);
+            line-height: 1.5;
+            margin-bottom: 12px;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            min-height: 48px;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 12px;
+            background: #334155;
+            color: var(--text);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.15s;
+            text-align: left;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .primary {
+            background: var(--accent);
+            color: white;
+            text-align: center;
+        }
+        .primary:hover, .primary:active {
+            background: #2563eb;
+        }
+        .secondary {
+            background: #475569;
+            text-align: center;
+        }
+        .success {
+            background: var(--green);
+            color: white;
+        }
+
+        .option-btn {
+            text-align: left;
+        }
+        .option-btn.correct {
+            background: var(--green) !important;
+            color: white;
+        }
+        .option-btn.wrong {
+            background: var(--danger) !important;
+            color: white;
+        }
+
+        .feedback-box {
+            background: #0f172a;
+            border-left: 4px solid var(--accent);
+            padding: 14px;
+            border-radius: 0 12px 12px 0;
+            margin-top: 12px;
+        }
+        .feedback-box p {
+            color: var(--text);
+            margin: 0;
+            white-space: pre-line;
+        }
+
+        .match-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 12px 0;
+        }
+        .match-column {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .match-column h4 {
+            font-size: 0.95rem;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+        .match-item {
+            padding: 10px 6px;
+            font-size: 0.85rem;
+            text-align: center;
+            margin-bottom: 0;
+            word-break: break-word;
+            background: #334155;
+        }
+        .match-item.selected {
+            outline: 3px solid var(--accent);
+            background: #1e3a5f;
+        }
+        .match-item.matched {
+            opacity: 0.55;
+            pointer-events: none;
+        }
+        .match-item.correct {
+            background: var(--green) !important;
+            color: white;
+        }
+        .match-item.wrong {
+            background: var(--danger) !important;
+            color: white;
+        }
+
+        .sequence-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 12px 0;
+        }
+        .sequence-item {
+            text-align: center;
+            background: #334155;
+        }
+        .sequence-item.selected {
+            background: #1e3a5f;
+            outline: 2px solid var(--accent);
+            opacity: 0.7;
+        }
+        .selected-order {
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 12px;
+            margin: 10px 0;
+        }
+        .order-step {
+            padding: 10px;
+            margin: 4px 0;
+            background: #1e293b;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+        .order-step.correct {
+            background: var(--green);
+            color: white;
+        }
+        .order-step.wrong {
+            background: var(--danger);
+            color: white;
+        }
+        .sequence-controls {
+            display: flex;
+            gap: 10px;
+        }
+        .sequence-controls button {
+            flex: 1;
+            text-align: center;
+            padding: 12px;
+        }
+
+        .center {
+            text-align: center;
+        }
+        .emoji {
+            font-size: 4rem;
+            margin-bottom: 12px;
+        }
+        .medal {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        .timer-big {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+        .score-big {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--green);
+        }
+        .muted {
+            color: var(--muted);
+        }
+        .footer-note {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #475569;
+        }
+
+        @media (min-width: 481px) {
+            h1 { font-size: 2.2rem; }
+            .match-grid { grid-template-columns: 1fr 1fr; }
+            .match-item { font-size: 0.95rem; padding: 14px; }
+        }
+    </style>
+</head>
+<body>
+    <header id="main-header" class="hidden">
+        <div class="header-top">
+            <span id="header-posta">Posta 1/5</span>
+            <span id="header-timer" class="header-timer">60s</span>
+            <span id="header-score">Pts: 0/0</span>
+        </div>
+        <div class="timer-bar">
+            <div id="timer-bar-fill" class="timer-bar-fill"></div>
+        </div>
+        <div class="posta-dots">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+        </div>
+    </header>
+
+    <main id="app">
+        <!-- PANTALLA DE INICIO -->
+        <section id="start-screen" class="screen">
+            <div class="card center">
+                <div class="emoji">🌐</div>
+                <h1>Simulador OSI &amp; Hardware de Red</h1>
+                <p>5 postas temáticas. Solo desbloquearás la siguiente si apruebas la actual con al menos 80% de aciertos en 60 segundos.</p>
+                <button id="start-btn" class="primary">INICIAR CIRCUITO DE POSTAS</button>
+            </div>
+            <p class="footer-note">Diseño Mobile-First · Modo Oscuro · 100% offline</p>
+        </section>
+
+        <!-- PANTALLA DE POSTA ACTIVA -->
+        <section id="posta-screen" class="screen hidden">
+            <div class="card" id="posta-intro"></div>
+            <div class="card" id="question-area"></div>
+            <div id="feedback" class="feedback-box hidden"></div>
+            <button id="continue-btn" class="primary hidden">Continuar</button>
+        </section>
+
+        <!-- PANTALLA DE POSTA SUPERADA -->
+        <section id="pass-screen" class="screen hidden">
+            <div class="card center">
+                <div class="emoji">✅</div>
+                <h2>¡Posta Superada!</h2>
+                <p id="pass-score" class="score-big"></p>
+                <p id="pass-time" class="muted"></p>
+                <button id="next-btn" class="success">Siguiente Posta</button>
+            </div>
+        </section>
+
+        <!-- PANTALLA DE POSTA NO SUPERADA -->
+        <section id="fail-screen" class="screen hidden">
+            <div class="card center">
+                <div class="emoji">⚠️</div>
+                <h2>Posta no superada</h2>
+                <p id="fail-reason"></p>
+                <p id="fail-score"></p>
+                <button id="retry-btn" class="primary">Reintentar Posta</button>
+            </div>
+        </section>
+
+        <!-- PANTALLA FINAL -->
+        <section id="final-screen" class="screen hidden">
+            <div class="card center">
+                <div class="emoji">🏁</div>
+                <h1>Informe de Rendimiento</h1>
+                <p>Tiempo total empleado:</p>
+                <div id="final-time" class="timer-big">0:00</div>
+                <p>Puntaje final promedio:</p>
+                <div id="final-avg" class="score-big">0%</div>
+                <div id="final-medal" class="medal">🥉 Bronce</div>
+                <button id="restart-btn" class="primary">Reintentar Circuito</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function() {
+            // ============ DATOS DE POSTAS ============
+            const postas = [
+                {
+                    titulo: "Posta 1: Capa 1 (Física) y Dispositivos Ciegos",
+                    descripcion: "Bits, medios físicos y dispositivos sin inteligencia.",
+                    questions: [
+                        {
+                            type: "multiple",
+                            prompt: "¿Cuál es la PDU (Unidad de Datos del Protocolo) que se maneja en la Capa 1 (Física)?",
+                            options: ["Tramas", "Paquetes", "Bits (1s y 0s puros)", "Segmentos"],
+                            correct: 2,
+                            explanation: "En la Capa 1 los datos son bits crudos (0s y 1s) que viajan como señales eléctricas, ópticas o de radiofrecuencia."
+                        },
+                        {
+                            type: "match",
+                            prompt: "Asocia cada elemento de la Capa 1 con su característica:",
+                            items: [
+                                { left: "Cable UTP/RJ45", right: "Señal eléctrica (cobre)" },
+                                { left: "Fibra óptica", right: "Pulsos de luz (señal óptica)" },
+                                { left: "Wi-Fi", right: "Señal de radiofrecuencia" },
+                                { left: "Hub", right: "Dispositivo ciego: amplifica por todos los puertos" },
+                                { left: "Repetidor", right: "Dispositivo ciego: regenera la señal" }
+                            ],
+                            explanation: "Los medios físicos se clasifican según el tipo de señal: cobre (eléctrica), fibra (luz) y Wi-Fi (radio). Hubs y Repetidores son 'ciegos' porque no interpretan direcciones, solo amplifican/regeneran la señal."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Por qué a los Hubs se les llama 'dispositivos ciegos'?",
+                            options: [
+                                "Porque no tienen LEDs",
+                                "Porque reciben señal y la amplifican por todos sus puertos sin leer direcciones",
+                                "Porque solo funcionan con cables de fibra",
+                                "Porque encriptan los datos"
+                            ],
+                            correct: 1,
+                            explanation: "Un Hub recibe una señal en un puerto y la replica/amplifica a todos los demás puertos. No consulta ninguna tabla ni filtra destinos; por eso es 'ciego'."
+                        }
+                    ]
+                },
+                {
+                    titulo: "Posta 2: Capa 2 (Enlace de Datos) y Hardware Inteligente",
+                    descripcion: "Tramas, direcciones MAC y conmutadores.",
+                    questions: [
+                        {
+                            type: "multiple",
+                            prompt: "¿Cuál es la PDU de la Capa 2 (Enlace de Datos)?",
+                            options: ["Bits", "Tramas (Frames)", "Paquetes", "Segmentos"],
+                            correct: 1,
+                            explanation: "En la Capa 2 los bits se agrupan en tramas. Cada trama incluye las direcciones MAC origen y destino, además de los datos."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Qué dirección física de fábrica se graba en la Tarjeta de Red (NIC)?",
+                            options: ["Dirección IP", "Dirección MAC", "Puerto lógico", "Nombre de host"],
+                            correct: 1,
+                            explanation: "La dirección MAC es un identificador de hardware grabado de fábrica en la NIC. Es única y opera en la Capa 2."
+                        },
+                        {
+                            type: "match",
+                            prompt: "Asocia cada concepto de Capa 2 con su función:",
+                            items: [
+                                { left: "Switch", right: "Reenvía tramas solo al puerto destino usando MAC Table" },
+                                { left: "Tarjeta de Red (NIC)", right: "Contiene la dirección MAC grabada de fábrica" },
+                                { left: "MAC Table", right: "Tabla de direcciones físicas aprendidas" },
+                                { left: "Trama", right: "PDU de la Capa 2" },
+                                { left: "Dirección MAC", right: "Dirección física de 48 bits" }
+                            ],
+                            explanation: "El switch aprende las MAC de los dispositivos conectados y arma su MAC Table. Así, cuando llega una trama, lee la MAC destino y la reenvía únicamente por el puerto correspondiente, a diferencia del Hub."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Cuál es la principal ventaja de un Switch frente a un Hub?",
+                            options: [
+                                "Es más barato",
+                                "Reenvía las tramas solo al puerto del destinatario",
+                                "Amplifica la señal óptica",
+                                "Convierte bits en paquetes"
+                            ],
+                            correct: 1,
+                            explanation: "El switch lee la dirección MAC destino y consulta su MAC Table para reenviar la trama únicamente al puerto donde está conectado el destinatario, reduciendo colisiones."
+                        }
+                    ]
+                },
+                {
+                    titulo: "Posta 3: Capa 3 (Red) y los Directores de Tráfico",
+                    descripcion: "Paquetes, direcciones IP y enrutamiento global.",
+                    questions: [
+                        {
+                            type: "multiple",
+                            prompt: "¿Cuál es la PDU de la Capa 3 (Red)?",
+                            options: ["Bits", "Tramas", "Paquetes (Packets)", "Segmentos"],
+                            correct: 2,
+                            explanation: "La Capa 3 encapsula los datos en paquetes, añadiendo direcciones lógicas IP origen y destino para enrutarlos entre redes."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Qué tipo de direcciones utiliza un Router para enrutar paquetes entre redes?",
+                            options: ["Direcciones MAC", "Direcciones lógicas IPv4 e IPv6", "Puertos TCP/UDP", "URLs"],
+                            correct: 1,
+                            explanation: "Los routers trabajan con direcciones IP (lógicas) de Capa 3. Las direcciones MAC se usan en Capa 2 para la entrega local."
+                        },
+                        {
+                            type: "match",
+                            prompt: "Asocia cada campo de la Tabla de Enrutamiento con su significado:",
+                            items: [
+                                { left: "Red destino", right: "Hacia qué red se debe enrutar" },
+                                { left: "Máscara", right: "Define la porción de red y de host" },
+                                { left: "Gateway", right: "Siguiente salto o puerta de enlace" },
+                                { left: "Interfaz", right: "Puerto de salida del router" },
+                                { left: "Métrica", right: "Costo o tiempo en ms de la ruta" }
+                            ],
+                            explanation: "El router consulta su tabla de enrutamiento. Para cada paquete, busca la red destino, aplica la máscara, y elige el gateway e interfaz de salida según la métrica (costo/tiempo)."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Qué proceso permite dividir un paquete en fragmentos más pequeños para atravesar redes con distintos MTU?",
+                            options: ["Conmutación", "Fragmentación", "Modulación", "Codificación"],
+                            correct: 1,
+                            explanation: "La fragmentación es una función de la Capa 3: divide paquetes grandes en fragmentos que pueden viajar por redes con tamaños máximos de trama diferentes."
+                        }
+                    ]
+                },
+                {
+                    titulo: "Posta 4: Capas 4 a 7 (Dominio del Software en Hosts)",
+                    descripcion: "Transporte, sesión, presentación y aplicación.",
+                    questions: [
+                        {
+                            type: "multiple",
+                            prompt: "¿Cuál es la PDU de la Capa 4 cuando se usa TCP?",
+                            options: ["Bits", "Tramas", "Paquetes", "Segmentos"],
+                            correct: 3,
+                            explanation: "TCP segmenta los datos en segmentos. UDP, en cambio, usa datagramas."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Cuál es la principal diferencia entre TCP y UDP?",
+                            options: [
+                                "TCP es más rápido que UDP",
+                                "TCP es confiable y ordenado; UDP es rápido y sin conexión",
+                                "UDP es orientado a conexión",
+                                "TCP solo funciona en fibra óptica"
+                            ],
+                            correct: 1,
+                            explanation: "TCP garantiza entrega y orden (usa confirmaciones y reordenamiento). UDP es más liviano, ideal para transmisiones en tiempo real donde se prioriza la velocidad."
+                        },
+                        {
+                            type: "match",
+                            prompt: "Asocia cada capa superior con su función principal:",
+                            items: [
+                                { left: "Capa 4 (Transporte)", right: "Segmentos, puertos lógicos y TCP/UDP" },
+                                { left: "Capa 5 (Sesión)", right: "Inicia, mantiene y finaliza conversaciones" },
+                                { left: "Capa 6 (Presentación)", right: "Sintaxis, compresión y cifrado SSL/TLS" },
+                                { left: "Capa 7 (Aplicación)", right: "Interacción directa con el usuario/software" },
+                                { left: "Capas 4-7 en general", right: "Procesadas por CPU/RAM del sistema final" }
+                            ],
+                            explanation: "Desde la Capa 4 en adelante, el procesamiento ocurre en los hosts finales mediante el sistema operativo: no hay dispositivos intermedios de red que operen en estas capas."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿A partir de qué capa NO existen dispositivos de red intermedios y todo es procesado por el sistema operativo del host?",
+                            options: ["Capa 1", "Capa 2", "Capa 3", "Capa 4"],
+                            correct: 3,
+                            explanation: "Los dispositivos intermedios (hubs, switches, routers) operan en Capas 1, 2 y 3. A partir de la Capa 4, el manejo es software dentro de los equipos finales."
+                        }
+                    ]
+                },
+                {
+                    titulo: "Posta 5: El Viaje Completo (Encapsulamiento, Tránsito y Desencapsulamiento)",
+                    descripcion: "Del dato al bit y de regreso al dato.",
+                    questions: [
+                        {
+                            type: "sequence",
+                            prompt: "Ordena los pasos del ENCAPSULAMIENTO en el envío (Fase 1):",
+                            steps: ["Datos de la aplicación", "Segmento TCP", "Paquete IP", "Trama MAC", "Bits en el medio"],
+                            explanation: "El encapsulamiento sigue el orden: Datos -> Segmento TCP (Capa 4) -> Paquete IP (Capa 3) -> Trama MAC (Capa 2) -> Bits (Capa 1)."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "Durante el tránsito (Fase 2), ¿qué hace primero el switch al recibir una trama?",
+                            options: [
+                                "Lee la IP destino",
+                                "Lee la MAC destino y reenvía por el puerto correcto",
+                                "Descifra SSL/TLS",
+                                "Reordena los segmentos"
+                            ],
+                            correct: 1,
+                            explanation: "El switch opera en Capa 2: lee la dirección MAC destino y, usando su MAC Table, reenvía la trama únicamente por el puerto donde está el destinatario."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "En la recepción (Fase 3), ¿cuál es el orden correcto de verificación/procesamiento?",
+                            options: [
+                                "Bits -> Trama MAC -> Paquete IP -> Segmento TCP -> Datos",
+                                "Datos -> Trama MAC -> Bits -> Paquete IP",
+                                "Bits -> Paquete IP -> Trama MAC -> Segmento TCP",
+                                "Segmento TCP -> Datos -> Bits -> Paquete IP"
+                            ],
+                            correct: 0,
+                            explanation: "El servidor recibe bits, verifica la MAC de la trama, luego la IP del paquete, reordena los segmentos TCP, descifra SSL/TLS y presenta el mensaje final."
+                        },
+                        {
+                            type: "multiple",
+                            prompt: "¿Qué capa descifra SSL/TLS para presentar el mensaje final al usuario?",
+                            options: ["Capa 2", "Capa 3", "Capa 4", "Capa 6 (Presentación)"],
+                            correct: 3,
+                            explanation: "El cifrado SSL/TLS es una función de la Capa 6 (Presentación). Al recibir, esta capa descifra los datos antes de entregarlos a la aplicación."
+                        }
+                    ]
+                }
+            ];
+
+            // ============ ESTADO ============
+            let currentPosta = 0;
+            let currentQuestion = 0;
+            let postaQuestions = [];
+            let postaScore = 0;
+            let postaMaxScore = 0;
+            let timeLeft = 60;
+            let timerInterval = null;
+            let totalTime = 0;
+            let totalPostaPercentages = [];
+            let passedPostas = 0;
+            let questionState = {};
+
+            // ============ ELEMENTOS ============
+            const header = document.getElementById('main-header');
+            const headerPosta = document.getElementById('header-posta');
+            const headerTimer = document.getElementById('header-timer');
+            const headerScore = document.getElementById('header-score');
+            const timerFill = document.getElementById('timer-bar-fill');
+            const startScreen = document.getElementById('start-screen');
+            const postaScreen = document.getElementById('posta-screen');
+            const passScreen = document.getElementById('pass-screen');
+            const failScreen = document.getElementById('fail-screen');
+            const finalScreen = document.getElementById('final-screen');
+            const postaIntro = document.getElementById('posta-intro');
+            const questionArea = document.getElementById('question-area');
+            const feedbackBox = document.getElementById('feedback');
+            const continueBtn = document.getElementById('continue-btn');
+
+            // ============ UTILIDADES ============
+            function shuffle(arr) {
+                const a = [...arr];
+                for (let i = a.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [a[i], a[j]] = [a[j], a[i]];
+                }
+                return a;
+            }
+
+            function computeMaxScore(q) {
+                switch (q.type) {
+                    case 'multiple': return 1;
+                    case 'match': return q.items.length;
+                    case 'sequence': return q.steps.length;
+                    default: return 0;
+                }
+            }
+
+            function formatTime(sec) {
+                const m = Math.floor(sec / 60);
+                const s = sec % 60;
+                return `${m}:${s.toString().padStart(2, '0')}`;
+            }
+
+            function showScreen(id) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+                document.getElementById(id).classList.remove('hidden');
+                if (id === 'posta-screen') {
+                    header.classList.remove('hidden');
+                } else {
+                    header.classList.add('hidden');
+                }
+            }
+
+            // ============ TIMER ============
+            function updateTimerDisplay() {
+                headerTimer.textContent = `${timeLeft}s`;
+                timerFill.style.width = `${(timeLeft / 60) * 100}%`;
+                if (timeLeft > 20) {
+                    timerFill.style.background = 'var(--accent)';
+                } else if (timeLeft > 10) {
+                    timerFill.style.background = 'var(--warning)';
+                } else {
+                    timerFill.style.background = 'var(--danger)';
+                }
+            }
+
+            function startTimer() {
+                clearInterval(timerInterval);
+                timeLeft = 60;
+                updateTimerDisplay();
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    updateTimerDisplay();
+                    if (timeLeft <= 0) {
+                        clearInterval(timerInterval);
+                        failPosta('⏱️ Tiempo agotado. Debes completar la posta en menos de 60 segundos.');
+                    }
+                }, 1000);
+            }
+
+            // ============ HEADER ============
+            function updateHeader() {
+                headerPosta.textContent = `Posta ${currentPosta + 1}/5`;
+                const dots = document.querySelectorAll('.dot');
+                dots.forEach((dot, i) => {
+                    dot.classList.toggle('active', i === currentPosta);
+                    dot.classList.toggle('done', i < currentPosta);
+                });
+                headerScore.textContent = `Pts: ${postaScore}/${postaMaxScore}`;
+            }
+
+            function updateScore() {
+                headerScore.textContent = `Pts: ${postaScore}/${postaMaxScore}`;
+            }
+
+            // ============ FEEDBACK ============
+            function showFeedback(isCorrect, explanation) {
+                feedbackBox.classList.remove('hidden');
+                feedbackBox.innerHTML = '';
+                const p = document.createElement('p');
+                const icon = isCorrect ? '✅' : '❌';
+                const title = isCorrect ? '¡Correcto!' : 'Incorrecto';
+                p.innerHTML = `<strong>${icon} ${title}</strong><br>${explanation}`;
+                feedbackBox.appendChild(p);
+                const isLast = currentQuestion === postaQuestions.length - 1;
+                continueBtn.textContent = isLast ? 'Finalizar Posta' : 'Continuar';
+                continueBtn.classList.remove('hidden');
+            }
+
+            // ============ RENDER QUESTIONS ============
+            function renderQuestion(index) {
+                const q = postaQuestions[index];
+                questionArea.innerHTML = '';
+                feedbackBox.classList.add('hidden');
+                feedbackBox.innerHTML = '';
+                continueBtn.classList.add('hidden');
+                questionState = { type: q.type, index, answered: false, pointsEarned: 0 };
+
+                const promptEl = document.createElement('h3');
+                promptEl.textContent = q.prompt;
+                questionArea.appendChild(promptEl);
+
+                if (q.type === 'multiple') {
+                    renderMultiple(q, questionArea);
+                } else if (q.type === 'match') {
+                    renderMatch(q, questionArea);
+                } else if (q.type === 'sequence') {
+                    renderSequence(q, questionArea);
+                }
+            }
+
+            function renderMultiple(q, container) {
+                const optionsDiv = document.createElement('div');
+                optionsDiv.className = 'options';
+                q.options.forEach((opt, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.textContent = opt;
+                    btn.addEventListener('click', () => handleMultipleAnswer(i, q, optionsDiv));
+                    optionsDiv.appendChild(btn);
+                });
+                container.appendChild(optionsDiv);
+            }
+
+            function handleMultipleAnswer(index, q, parent) {
+                if (questionState.answered) return;
+                questionState.answered = true;
+                const allBtns = parent.querySelectorAll('button');
+                allBtns.forEach(b => b.disabled = true);
+                const isCorrect = index === q.correct;
+                if (isCorrect) {
+                    allBtns[index].classList.add('correct');
+                    postaScore += 1;
+                } else {
+                    allBtns[index].classList.add('wrong');
+                    allBtns[q.correct].classList.add('correct');
+                }
+                updateScore();
+                showFeedback(isCorrect, q.explanation);
+            }
+
+            function renderMatch(q, container) {
+                const leftItems = shuffle([...q.items]);
+                const rightOptions = shuffle([...q.items.map(i => i.right)]);
+                questionState.leftItems = leftItems;
+                questionState.rightOptions = rightOptions;
+                questionState.selectedLeft = null;
+                questionState.matchedCount = 0;
+                questionState.q = q;
+
+                const grid = document.createElement('div');
+                grid.className = 'match-grid';
+
+                const leftDiv = document.createElement('div');
+                leftDiv.className = 'match-column';
+                const leftLabel = document.createElement('h4');
+                leftLabel.textContent = 'Elemento';
+                leftDiv.appendChild(leftLabel);
+                leftItems.forEach((item, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'match-item left-item';
+                    btn.dataset.itemIdx = idx;
+                    btn.textContent = item.left;
+                    btn.addEventListener('click', () => selectLeft(idx));
+                    leftDiv.appendChild(btn);
+                });
+
+                const rightDiv = document.createElement('div');
+                rightDiv.className = 'match-column';
+                const rightLabel = document.createElement('h4');
+                rightLabel.textContent = 'Función/Concepto';
+                rightDiv.appendChild(rightLabel);
+                rightOptions.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'match-item right-item';
+                    btn.dataset.rightText = opt;
+                    btn.textContent = opt;
+                    btn.addEventListener('click', () => selectRight(opt));
+                    rightDiv.appendChild(btn);
+                });
+
+                grid.appendChild(leftDiv);
+                grid.appendChild(rightDiv);
+                container.appendChild(grid);
+            }
+
+            function selectLeft(idx) {
+                if (questionState.answered) return;
+                questionState.selectedLeft = idx;
+                document.querySelectorAll('.left-item').forEach(b => b.classList.remove('selected'));
+                document.querySelector(`.left-item[data-item-idx="${idx}"]`).classList.add('selected');
+            }
+
+            function selectRight(opt) {
+                const q = questionState.q;
+                if (questionState.answered) return;
+                if (questionState.selectedLeft === null) return;
+
+                const leftItem = questionState.leftItems[questionState.selectedLeft];
+                const isCorrect = leftItem.right === opt;
+
+                if (isCorrect) {
+                    const leftBtn = document.querySelector(`.left-item[data-item-idx="${questionState.selectedLeft}"]`);
+                    const rightBtn = [...document.querySelectorAll('.right-item')].find(b => b.dataset.rightText === opt);
+                    leftBtn.classList.add('correct', 'matched');
+                    rightBtn.classList.add('correct', 'matched');
+                    leftBtn.disabled = true;
+                    rightBtn.disabled = true;
+                    postaScore += 1;
+                    questionState.matchedCount++;
+                    questionState.selectedLeft = null;
+                    document.querySelectorAll('.left-item').forEach(b => b.classList.remove('selected'));
+                    updateScore();
+
+                    if (questionState.matchedCount === questionState.leftItems.length) {
+                        questionState.answered = true;
+                        showFeedback(true, q.explanation);
+                    }
+                } else {
+                    const rightBtn = [...document.querySelectorAll('.right-item')].find(b => b.dataset.rightText === opt);
+                    rightBtn.classList.add('wrong');
+                    setTimeout(() => rightBtn.classList.remove('wrong'), 400);
+                    questionState.selectedLeft = null;
+                    document.querySelectorAll('.left-item').forEach(b => b.classList.remove('selected'));
+                }
+            }
+
+            function renderSequence(q, container) {
+                const shuffled = shuffle(q.steps.map((text, idx) => ({ text, correctPos: idx })));
+                questionState.shuffled = shuffled;
+                questionState.selectedOrder = [];
+                questionState.correctSteps = q.steps;
+                questionState.q = q;
+
+                const orderDiv = document.createElement('div');
+                orderDiv.className = 'selected-order';
+                orderDiv.id = 'selected-order';
+                const orderLabel = document.createElement('h4');
+                orderLabel.textContent = 'Tu secuencia:';
+                orderDiv.appendChild(orderLabel);
+                container.appendChild(orderDiv);
+
+                const buttonsDiv = document.createElement('div');
+                buttonsDiv.className = 'sequence-buttons';
+                shuffled.forEach((item, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'sequence-item';
+                    btn.textContent = item.text;
+                    btn.addEventListener('click', () => addToSequence(idx, btn));
+                    buttonsDiv.appendChild(btn);
+                });
+                container.appendChild(buttonsDiv);
+
+                const controls = document.createElement('div');
+                controls.className = 'sequence-controls';
+                const resetBtn = document.createElement('button');
+                resetBtn.textContent = 'Reiniciar';
+                resetBtn.className = 'secondary';
+                resetBtn.addEventListener('click', resetSequence);
+                const confirmBtn = document.createElement('button');
+                confirmBtn.textContent = 'Confirmar secuencia';
+                confirmBtn.className = 'primary';
+                confirmBtn.addEventListener('click', () => confirmSequence(q));
+                controls.appendChild(resetBtn);
+                controls.appendChild(confirmBtn);
+                container.appendChild(controls);
+            }
+
+            function addToSequence(idx, btn) {
+                if (questionState.answered) return;
+                if (btn.disabled) return;
+                const item = questionState.shuffled[idx];
+                questionState.selectedOrder.push(item);
+                btn.disabled = true;
+                btn.classList.add('selected');
+                updateOrderDisplay();
+            }
+
+            function updateOrderDisplay() {
+                const orderDiv = document.getElementById('selected-order');
+                if (!orderDiv) return;
+                Array.from(orderDiv.children).slice(1).forEach(el => el.remove());
+                questionState.selectedOrder.forEach((it, i) => {
+                    const span = document.createElement('div');
+                    span.className = 'order-step';
+                    span.textContent = `${i + 1}. ${it.text}`;
+                    orderDiv.appendChild(span);
+                });
+            }
+
+            function resetSequence() {
+                if (questionState.answered) return;
+                questionState.selectedOrder = [];
+                document.querySelectorAll('.sequence-item').forEach(b => {
+                    b.disabled = false;
+                    b.classList.remove('selected');
+                });
+                updateOrderDisplay();
+            }
+
+            function confirmSequence(q) {
+                if (questionState.answered) return;
+                if (questionState.selectedOrder.length !== questionState.correctSteps.length) {
+                    alert('Debes ordenar todos los pasos antes de confirmar.');
+                    return;
+                }
+                questionState.answered = true;
+                let correctCount = 0;
+                questionState.selectedOrder.forEach((item, pos) => {
+                    if (item.correctPos === pos) correctCount++;
+                });
+                postaScore += correctCount;
+                updateScore();
+
+                const orderDiv = document.getElementById('selected-order');
+                const stepEls = orderDiv.querySelectorAll('.order-step');
+                stepEls.forEach((el, pos) => {
+                    if (questionState.selectedOrder[pos].correctPos === pos) {
+                        el.classList.add('correct');
+                    } else {
+                        el.classList.add('wrong');
+                    }
+                });
+
+                document.querySelectorAll('.sequence-item').forEach(b => b.disabled = true);
+                const correctOrderText = questionState.correctSteps.map((s, i) => `${i + 1}. ${s}`).join(' → ');
+                const feedbackText = `${q.explanation}\n\nOrden correcto: ${correctOrderText}`;
+                showFeedback(correctCount === questionState.correctSteps.length, feedbackText);
+            }
+
+            // ============ FLUJO DE POSTA ============
+            function startPosta(index) {
+                currentPosta = index;
+                currentQuestion = 0;
+                postaQuestions = postas[currentPosta].questions;
+                postaScore = 0;
+                postaMaxScore = postaQuestions.reduce((acc, q) => acc + computeMaxScore(q), 0);
+                postaIntro.innerHTML = `<h2>${postas[currentPosta].titulo}</h2><p>${postas[currentPosta].descripcion}</p>`;
+                updateHeader();
+                showScreen('posta-screen');
+                renderQuestion(0);
+                startTimer();
+            }
+
+            function finishPosta() {
+                clearInterval(timerInterval);
+                const pct = Math.round((postaScore / postaMaxScore) * 100);
+                if (postaScore / postaMaxScore >= 0.8) {
+                    const elapsed = 60 - timeLeft;
+                    totalTime += elapsed;
+                    totalPostaPercentages.push(pct);
+                    passedPostas++;
+                    showScreen('pass-screen');
+                    document.getElementById('pass-score').textContent = `Puntaje: ${postaScore}/${postaMaxScore} (${pct}%)`;
+                    document.getElementById('pass-time').textContent = `Tiempo en esta posta: ${elapsed} segundos`;
+                    document.getElementById('next-btn').textContent = currentPosta === 4 ? 'Ver Informe Final' : 'Siguiente Posta';
+                } else {
+                    failPosta(`No alcanzaste el 80% de aciertos (obtuviste ${pct}%). Revisa el material y reintenta.`);
+                }
+            }
+
+            function failPosta(reason) {
+                clearInterval(timerInterval);
+                const pct = Math.round((postaScore / postaMaxScore) * 100);
+                showScreen('fail-screen');
+                document.getElementById('fail-reason').textContent = reason;
+                document.getElementById('fail-score').textContent = `Puntaje obtenido: ${postaScore}/${postaMaxScore} (${pct}%). Necesitabas 80% o más y completar a tiempo.`;
+            }
+
+            function showFinalReport() {
+                showScreen('final-screen');
+                const avg = totalPostaPercentages.reduce((a, b) => a + b, 0) / totalPostaPercentages.length;
+                document.getElementById('final-time').textContent = formatTime(totalTime);
+                document.getElementById('final-avg').textContent = `${Math.round(avg)}%`;
+
+                let medal = '🥉 Bronce';
+                if (avg >= 95 && totalTime <= 240) medal = '🥇 Oro';
+                else if (avg >= 85 && totalTime <= 300) medal = '🥈 Plata';
+                else if (avg >= 95) medal = '🥇 Oro';
+                else if (avg >= 85) medal = '🥈 Plata';
+                document.getElementById('final-medal').textContent = `Medalla: ${medal}`;
+            }
+
+            // ============ EVENTOS ============
+            document.getElementById('start-btn').addEventListener('click', () => {
+                totalTime = 0;
+                totalPostaPercentages = [];
+                passedPostas = 0;
+                startPosta(0);
+            });
+
+            continueBtn.addEventListener('click', () => {
+                currentQuestion++;
+                if (currentQuestion < postaQuestions.length) {
+                    renderQuestion(currentQuestion);
+                } else {
+                    finishPosta();
+                }
+            });
+
+            document.getElementById('next-btn').addEventListener('click', () => {
+                if (currentPosta === 4) {
+                    showFinalReport();
+                } else {
+                    startPosta(currentPosta + 1);
+                }
+            });
+
+            document.getElementById('retry-btn').addEventListener('click', () => {
+                startPosta(currentPosta);
+            });
+
+            document.getElementById('restart-btn').addEventListener('click', () => {
+                showScreen('start-screen');
+            });
+
+            // Inicial
+            showScreen('start-screen');
+        })();
+    </script>
+</body>
+</html>
